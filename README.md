@@ -23,3 +23,13 @@ First access to google colab via web or cli then:
 3. Extend kernel and tester for sparse x sparse 
 4. Create main
 5. Create report
+
+
+## Progress
+
+# Matrix.h
+1. Took an existing file for starting point 
+2. Modified it changing the 2D vector to 1D vector, apparently a 2D vector would cause errors because CUDA needs contiguous data.
+To access a precise element in a matrix represented by a 1D vector i have to use the row * row_width + column formula to find it. So if i want (in a 4x4 matrix) the element(2,3) i have to find it using 2 * 4 + 3.
+The index of the matrixes i'm using have to start ALWAYS from 0.
+3. Rewrote methods
