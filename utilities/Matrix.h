@@ -56,7 +56,8 @@ struct Matrix {
       constexpr size_t BLOCK_SIZE = 64; //constexpr makes that the compiler know the number before execution
       for (size_t i = 0; i < rows; i += BLOCK_SIZE) {
           for (size_t k = 0; k < cols; k += BLOCK_SIZE) {
-              for (size_t j = 0; j < other.cols; j += BLOCK_SIZE) {                  
+              for (size_t j = 0; j < other.cols; j += BLOCK_SIZE) {   
+                  //calculating min size between index of position (row or column) + max block size and number of row or column            
                   size_t max_i = std::min(i + BLOCK_SIZE, rows);
                   size_t max_k = std::min(k + BLOCK_SIZE, cols);
                   size_t max_j = std::min(j + BLOCK_SIZE, other.cols);
@@ -78,7 +79,7 @@ struct Matrix {
   Matrix transpose() const {
       Matrix result(cols, rows);
       constexpr size_t BLOCK_SIZE = 32; //constexpr makes that the compiler know the number before execution
-      
+
       for (size_t i = 0; i < rows; i += BLOCK_SIZE) {
           for (size_t j = 0; j < cols; j += BLOCK_SIZE) {
               size_t max_i = std::min(i + BLOCK_SIZE, rows);

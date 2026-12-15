@@ -1,14 +1,17 @@
+#pragma once
+
 #include "Matrix.h"
 #include <cstdlib>
 #include <vector>
+#include <stdexcept>
 
-float randomFloat()
+inline float randomFloat()
 {
     return (float)(rand()) / (float)(RAND_MAX);
 }
 
 //Float and Int dense matrix generator
-Matrix<float> matrix_Gen_Float(size_t r, size_t c) {
+inline Matrix<float> matrix_Gen_Float(size_t r, size_t c) {
     std::vector<float> values(r * c);
     for (size_t i = 0; i < values.size(); i++) {
         values[i] = randomFloat();
@@ -16,18 +19,21 @@ Matrix<float> matrix_Gen_Float(size_t r, size_t c) {
     return Matrix<float>(r, c, values);
 }
 
-Matrix<int> matrix_Gen_Int(size_t r, size_t c) {
+inline Matrix<int> matrix_Gen_Int(size_t r, size_t c) {
     std::vector<int> values(r * c);
-    for (size_t i = 0; i++; i <= values.size()) {
+    for (size_t i = 0; i < values.size(); i++) {
         values[i] = rand() % 100;
     }
     return Matrix<int>(r, c, values);
 }
 
 //Float and Int sparse matrix generator
-Matrix<float> sparse_Matrix_Gen_Float(size_t r, size_t c, float sparsity) {
+inline Matrix<float> sparse_Matrix_Gen_Float(size_t r, size_t c, float sparsity) {
+    if (sparsity < 0.0f || sparsity > 1.0f) {
+        throw std::invalid_argument("Sparsity should be between 0.0 and 1.0.");}
+
     std::vector<float> values(r * c);
-    int el;
+    float el;
     for (size_t i = 0; i < values.size(); i++) {
         if((el = randomFloat()) > sparsity){
             values[i] = el;
@@ -38,12 +44,14 @@ Matrix<float> sparse_Matrix_Gen_Float(size_t r, size_t c, float sparsity) {
     return Matrix<float>(r, c, values);
 }
 
-Matrix<int> sparse_Matrix_Gen_Int(size_t r, size_t c, float sparsity) {
+inline Matrix<int> sparse_Matrix_Gen_Int(size_t r, size_t c, float sparsity) {
+    if (sparsity < 0.0f || sparsity > 1.0f){
+      throw std::invalid_argument("Sparsity should be between 0.0 and 1.0.");}
+
     std::vector<int> values(r * c);
-    int el;
     for (size_t i = 0; i < values.size(); i++) {
-        if((el = rand() % 100) > sparsity){
-            values[i] = el;
+        if(randomFloat() > sparsity){
+            values[i] = (rand() % 99) + 1;
         } else {
             values[i] = 0;
         }

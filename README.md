@@ -33,6 +33,18 @@ First access to google colab via web or cli then:
 To access a precise element in a matrix represented by a 1D vector i have to use the row * row_width + column formula to find it. So if i want (in a 4x4 matrix) the element(2,3) i have to find it using 2 * 4 + 3.
 The index of the matrixes i'm using have to start ALWAYS from 0.
 3. Rewrote methods
-4. Optimized functions to try to have the fastes CPU calculus functions (to have a better comparison with the future gpu ones), used AI to help me doing this because to have better result i need to have the fastest cpu sequential calculus. Basically: by partitioning the matrices into fixed sub-blocks (e.g., 32×32 or 64×64), data remains resident in the L1/L2 cache during computation, significantly reducing cache misses and improving spatial locality compared to naive row/column traversals.
-# mat_creator.cpp
+4. Optimized functions to try to have the fastes CPU calculus functions (to have a better comparison with the future gpu ones), used AI to help me doing this because to have better result i need to have the fastest cpu sequential calculus. Basically: by partitioning the matrices into fixed sub-blocks (32×32 or 64×64), data remains resident in the L1/L2 cache during computation. This reduces cache misses and improve spatial locality compared to the non-sub-blocks-dividing method. 
+# Sparse_Matrix.h
+
+# M_Utility.hpp
+1. Took existing timer and result check functions
+2. Changed a little bit the result check function: std::abs should be better than abs for decimal number, added inline and const to prevent error when called by different classes.
+
+# mat_creator.hpp
 1. Wrote random generator with rand(), i've seen that is possible to use "uniform real distribution" to generate but it seemed useless to complicate the functions
+2. Changed from cpp to hpp (more useful)
+3. Corrected errors
+4. RandomFloat() function should generate numbers from 0.0 to 1.0 , this is good because i can use it to calculate random probability to confront with the sparsity one
+# kernel 
+1. Creating the first dense x dense multiplication, implementing it using an existing matrix sum implementation
+2. Necessity to create another header 
