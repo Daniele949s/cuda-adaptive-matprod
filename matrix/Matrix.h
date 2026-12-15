@@ -3,7 +3,8 @@
 #include <stdexcept>
 #include <string>
 #include <vector>
-
+#ifndef MATRIX_H 
+#define MATRIX_H  
 template <typename T>
 struct Matrix {
   std::vector<T> data;
@@ -46,27 +47,51 @@ struct Matrix {
     return result;
   }
 
-  // Matrix Multiplication
+  // Matrix multiplication
   Matrix operator*(const Matrix &other) const {
-    if (cols != other.rows)
-      throw std::invalid_argument("Invalid dimensions for matrix multiplication.");
+      if (cols != other.rows)
+          throw std::invalid_argument("Invalid dimensions for matrix multiplication.");
 
-    Matrix result(rows, other.cols, 0);
-    for (size_t i = 0; i < rows; ++i)
-      for (size_t k = 0; k < cols; ++k)
-        for (size_t j = 0; j < other.cols; ++j)
-          result.data[i * other.cols + j] += data[i * cols + k] * other.data[k * other.cols + j];
-
-    return result;
+      Matrix result(rows, other.cols, 0);
+      constexpr size_t BLOCK_SIZE = 64; //constexpr makes that the compiler know the number before execution
+      for (size_t i = 0; i < rows; i += BLOCK_SIZE) {
+          for (size_t k = 0; k < cols; k += BLOCK_SIZE) {
+              for (size_t j = 0; j < other.cols; j += BLOCK_SIZE) {                  
+                  size_t max_i = std::min(i + BLOCK_SIZE, rows);
+                  size_t max_k = std::min(k + BLOCK_SIZE, cols);
+                  size_t max_j = std::min(j + BLOCK_SIZE, other.cols);
+                  for (size_t bi = i; bi < max_i; ++bi) {
+                      for (size_t bk = k; bk < max_k; ++bk) {
+                          T a_val = data[bi * cols + bk]; 
+                          for (size_t bj = j; bj < max_j; ++bj) {
+                              result.data[bi * other.cols + bj] += a_val * other.data[bk * other.cols + bj];
+                          }
+                      }
+                  }
+              }
+          }
+      }
+      return result;
   }
 
-  // Transpose
+  //transpose
   Matrix transpose() const {
-    Matrix result(cols, rows);
-    for (size_t i = 0; i < rows; ++i)
-      for (size_t j = 0; j < cols; ++j)
-        result.data[j * rows + i] = data[i * cols + j];
+      Matrix result(cols, rows);
+      constexpr size_t BLOCK_SIZE = 32; //constexpr makes that the compiler know the number before execution
+      
+      for (size_t i = 0; i < rows; i += BLOCK_SIZE) {
+          for (size_t j = 0; j < cols; j += BLOCK_SIZE) {
+              size_t max_i = std::min(i + BLOCK_SIZE, rows);
+              size_t max_j = std::min(j + BLOCK_SIZE, cols);
 
-    return result;
+              for (size_t bi = i; bi < max_i; ++bi) {
+                  for (size_t bj = j; bj < max_j; ++bj) {
+                      result.data[bj * rows + bi] = data[bi * cols + bj];
+                  }
+              }
+          }
+      }
+      return result;
   }
 };
+#endif
