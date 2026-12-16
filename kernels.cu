@@ -7,9 +7,9 @@
 #include <string.h>
 
 
-// CUDA kernel for matrix multiplication (2D grid and 2D block)
-// This is the generic kernel that can be used for all configurations
-// by adjusting the launch parameters in the main function
+// CUDA kernels for matrix multiplication 
+
+//Naive 3D case (useful for batches of matrix)
 __global__ void mul_MatrixNaive_3D(float *MatA, float *MatB, float *MatC, int r, int h, int k, int batch_dim) {
 
     //Matrix A has r rows and h column
@@ -29,6 +29,7 @@ __global__ void mul_MatrixNaive_3D(float *MatA, float *MatB, float *MatC, int r,
     }    
 }
 
+//Naive 2D case 
 __global__ void mul_MatrixNaive_2D(float *MatA, float *MatB, float *MatC, int r, int h, int k) {
 
     //Matrix A has r rows and h column
@@ -46,7 +47,6 @@ __global__ void mul_MatrixNaive_2D(float *MatA, float *MatB, float *MatC, int r,
         MatC[iy * k + ix] = sum;
     }    
 }
-
 
 
 
