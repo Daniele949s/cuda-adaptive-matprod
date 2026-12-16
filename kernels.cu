@@ -21,7 +21,7 @@ __global__ void mul_MatrixNaive_3D(float *MatA, float *MatB, float *MatC, int r,
     unsigned int iy = blockIdx.y * blockDim.y + threadIdx.y;
     unsigned int iz = blockIdx.z * blockDim.z + threadIdx.z;
 
-   if (ix < k && iy < r && z < batch_dim){
+   if (ix < k && iy < r && iz < batch_dim){
         float sum = 0.0f;
         for (int bh = 0; bh < h; bh++){
             sum += MatA[iy * h + bh + (iz*r*h)] * MatB[bh * k + ix + (iz*h*k)];
@@ -52,7 +52,7 @@ __global__ void mul_MatrixNaive_2D(float *MatA, float *MatB, float *MatC, int r,
 
 //Shared memory 3D case 
 template <int TILE_SIZE> //dynamic choice of the tile size
-__global__ void mul_MatrixShared_3D(const float* __restrict__ MatA, const float* __restrict__ MatB, float* __restrict__ MatC, int r, int h, int k, int batch_dim)
+__global__ void mul_MatrixShared_3D(float *MatA, float *MatB, float *MatC, int r, int h, int k, int batch_dim)
 {
     //Shared memory for tiles of A and B
     __shared__ float shared_A[TILE_SIZE][TILE_SIZE];
@@ -110,7 +110,7 @@ __global__ void mul_MatrixShared_3D(const float* __restrict__ MatA, const float*
 
 //Shared memory 2D case 
 template <int TILE_SIZE> //dynamic choice of the tile size
-__global__ void mul_MatrixShared_2D(const float* __restrict__ MatA, const float* __restrict__ MatB, float* __restrict__ MatC, int r, int h, int k)
+__global__ void mul_MatrixShared_2D(float *MatA, float *MatB, float *MatC, int r, int h, int k)
 {
     //Shared memory for tiles of A and B
     __shared__ float shared_A[TILE_SIZE][TILE_SIZE];

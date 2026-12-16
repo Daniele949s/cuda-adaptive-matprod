@@ -55,3 +55,11 @@ The index of the matrixes i'm using have to start ALWAYS from 0.
 ### shared memory dense kernel
 1. Starting shared memory (dense x dense optimized version) kernel. Tooking an exsiting version from a website and upgrading it. "Same" concept as cpu optimized version
 2. Decided to dinamically choose the tile_size , best choice is to use template
+3. This things are, according to AI, the principal differences between my kernels and cuBLAS ones. I should improve my versione at least a little bit. This is what AI wrote:
+"Key Optimizations to Approach cuBLAS Performance (Dense x Dense GEMM):
+- 2D Register Tiling (Thread Coarsening): Compute an output sub-block (e.g., 4x4 or 8x8) per thread in registers to maximize arithmetic intensity and drastically cut Shared Memory reads. 
+- Vectorized Memory Access (float4): Use 128-bit loads/stores to reduce instruction overhead and saturate Global Memory bandwidth. 
+- Bank Conflict Avoidance: Apply Shared Memory padding (+1) or swizzling to prevent serialized warp accesses. 
+- Double Buffering & Async Copy: Overlap Global Memory prefetching of the next tile with the computation of the current one to hide memory latency. 
+- Warp-Level Tiling & Tensor Cores: Organize computation at the warp level and leverage hardware WMMA/MMA instructions (TF32/FP16) on modern architectures."
+I will do nothing for now. Doing these things will probably require a much heavier AI usage and maybe it's out of scope.
