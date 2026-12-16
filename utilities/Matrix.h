@@ -35,18 +35,6 @@ struct Matrix {
     std::cout << std::endl;
   }
 
-  // Matrix Addition
-  Matrix operator+(const Matrix &other) const {
-    if (rows != other.rows || cols != other.cols)
-      throw std::invalid_argument("Matrix dimensions must match for addition.");
-
-    Matrix result(rows, cols);
-    for (size_t i = 0; i < rows * cols; ++i)
-      result.data[i] = data[i] + other.data[i];
-
-    return result;
-  }
-
   // Matrix multiplication
   Matrix operator*(const Matrix &other) const {
       if (cols != other.rows)

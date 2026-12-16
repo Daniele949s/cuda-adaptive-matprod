@@ -49,4 +49,4 @@ The index of the matrixes i'm using have to start ALWAYS from 0.
 ### kernel 
 1. Creating the first dense x dense multiplication, implementing it using an existing matrix sum implementation
 2. Necessity to create another header 
-3. Creating for every algorithm 2 separete kernel, one general (accept also 3D blocks and grids) and one 2D. The general should work for the 2D too but it would slow down 
+3. Creating for every algorithm 2 separete kernel, one general (accept also 3D blocks and grids) and one 2D. The general should work for the 2D too but it would be slower to use the general one instead of one only for the 2D case. I have to create also a 3D case for calculus with matrix batch, being the scope of my project to do some sort of library i have to implement it too.

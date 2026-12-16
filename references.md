@@ -1,3 +1,5 @@
 [matrix header](https://blog.syddel.uk/?p=906)
 [matrix generator](https://www.geeksforgeeks.org/cpp/generate-a-random-float-number-in-cpp/)
-[kernels](https://virtuale.unibo.it/mod/folder/view.php?id=2485924)
+[kernels-start](https://virtuale.unibo.it/mod/folder/view.php?id=2485924)
+[kernels-info](https://developer.nvidia.com/blog/how-to-write-high-performance-matrix-multiply-in-nvidia-cuda-tile/)
+[kernels-info](https://kharshit.github.io/blog/2024/06/07/matrix-multiplication-cuda)
