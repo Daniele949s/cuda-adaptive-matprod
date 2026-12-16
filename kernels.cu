@@ -68,10 +68,10 @@ __global__ void mul_MatrixShared_3D(float *MatA, float *MatB, float *MatC, int r
 
     float sum = 0.0f;
 
-    // Loop over the tiles of the input matrices
+    //Loop over the tiles of the input matrices
     for (int bh = 0; bh < (h + TILE_SIZE - 1) / TILE_SIZE; ++bh)
     {
-        // Load elements of A into shared memory
+        //Load elements of A into shared memory
         if (iy < r && (bh * TILE_SIZE + tx) < h && iz < batch_dim) 
         {
             shared_A[ty][tx] = MatA[iy * h + bh * TILE_SIZE + tx + (iz * r * h)];
@@ -80,7 +80,7 @@ __global__ void mul_MatrixShared_3D(float *MatA, float *MatB, float *MatC, int r
             //setting out-of-bounds elements to zero to ensure that out-of-bound threads do not contribute invalid values to final result
             shared_A[ty][tx] = 0.0f;
         }
-        // Load elements of B into shared memory
+        //Load elements of B into shared memory
         if (ix < k && (bh * TILE_SIZE + ty) < h && iz < batch_dim) 
         {
             shared_B[ty][tx] = MatB[(bh * TILE_SIZE + ty) * k + ix + (iz * h * k)];
@@ -88,20 +88,15 @@ __global__ void mul_MatrixShared_3D(float *MatA, float *MatB, float *MatC, int r
         {
             shared_B[ty][tx] = 0.0f;
         }
-        // Synchronize to ensure all threads have loaded their elements
-        __syncthreads();
 
-        // Compute the partial result
+        __syncthreads();
         #pragma unroll
         for (int t = 0; t < TILE_SIZE; ++t) {
             sum += shared_A[ty][t] * shared_B[t][tx];
         }
-
-        // Synchronize to ensure all threads have completed the computation
         __syncthreads();
     }
 
-    // Write the result to global memory
     if (ix < k && iy < r && iz < batch_dim) {
         MatC[iy * k + ix + (iz * r * k)] = sum;
     }
@@ -125,10 +120,10 @@ __global__ void mul_MatrixShared_2D(float *MatA, float *MatB, float *MatC, int r
 
     float sum = 0.0f;
 
-    // Loop over the tiles of the input matrices
+    //Loop over the tiles of the input matrices
     for (int bh = 0; bh < (h + TILE_SIZE - 1) / TILE_SIZE; ++bh)
     {
-        // Load elements of A into shared memory
+        //Load elements of A into shared memory
         if (iy < r && (bh * TILE_SIZE + tx) < h) 
         {
             shared_A[ty][tx] = MatA[iy * h + bh * TILE_SIZE + tx];
@@ -137,7 +132,7 @@ __global__ void mul_MatrixShared_2D(float *MatA, float *MatB, float *MatC, int r
             //setting out-of-bounds elements to zero to ensure that out-of-bound threads do not contribute invalid values to final result
             shared_A[ty][tx] = 0.0f;
         }
-        // Load elements of B into shared memory
+        //Load elements of B into shared memory
         if (ix < k && (bh * TILE_SIZE + ty) < h) 
         {
             shared_B[ty][tx] = MatB[(bh * TILE_SIZE + ty) * k + ix];
@@ -145,20 +140,14 @@ __global__ void mul_MatrixShared_2D(float *MatA, float *MatB, float *MatC, int r
         {
             shared_B[ty][tx] = 0.0f;
         }
-        // Synchronize to ensure all threads have loaded their elements
         __syncthreads();
-
-        // Compute the partial result
         #pragma unroll
         for (int t = 0; t < TILE_SIZE; ++t) {
             sum += shared_A[ty][t] * shared_B[t][tx];
         }
-
-        // Synchronize to ensure all threads have completed the computation
         __syncthreads();
     }
 
-    // Write the result to global memory
     if (iy < r && ix < k) {
         MatC[iy * k + ix] = sum;
     }
