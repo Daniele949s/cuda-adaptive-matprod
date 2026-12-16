@@ -23,6 +23,7 @@ First access to google colab via web or cli then:
 2. Extend kernel, generator and tester for dense x sparse 
 3. Extend kernel and tester for sparse x sparse 
 4. Create main
+5. I've seen that my optimized functions, independently if they are AI optimized, are not optimal at all. Check existing open source libraries like OpenBLAS to upgrade mine.
 5. Create report
 
 
@@ -46,7 +47,11 @@ The index of the matrixes i'm using have to start ALWAYS from 0.
 2. Changed from cpp to hpp (more useful)
 3. Corrected errors
 4. RandomFloat() function should generate numbers from 0.0 to 1.0 , this is good because i can use it to calculate random probability to confront with the sparsity one
-### kernel 
+## kernel 
+### naive dense kernel
 1. Creating the first dense x dense multiplication, implementing it using an existing matrix sum implementation
 2. Necessity to create another header 
 3. Creating for every algorithm 2 separete kernel, one general (accept also 3D blocks and grids) and one 2D. The general should work for the 2D too but it would be slower to use the general one instead of one only for the 2D case. I have to create also a 3D case for calculus with matrix batch, being the scope of my project to do some sort of library i have to implement it too.
+### shared memory dense kernel
+1. Starting shared memory (dense x dense optimized version) kernel. Tooking an exsiting version from a website and upgrading it. "Same" concept as cpu optimized version
+2. Decided to dinamically choose the tile_size , best choice is to use template
