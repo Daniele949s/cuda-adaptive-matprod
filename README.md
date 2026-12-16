@@ -7,6 +7,7 @@
 * **`cpu_tester.cpp`** – Sequential CPU implementation used for result validation and speedup calculation.
 * **`kernels.cu`** – Custom CUDA kernels 
 * **`main.cu`** – Entry point and dispatcher: analyzes input matrices, selects the optimal computation strategy, and runs benchmarks.
+* **`references.md`** – markdown files with links to website that helped me
 
 # Build and Run 
 
