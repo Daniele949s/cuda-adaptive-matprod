@@ -5,7 +5,7 @@
 #include <cstdio>
 #include <vector>
 
-// Function to check CUDA errors
+/* Function to check CUDA errors
 #define CHECK(call) \
 { \
     const cudaError_t error = call; \
@@ -15,7 +15,7 @@
         printf("code: %d, reason: %s\n", error, cudaGetErrorString(error)); \
         exit(1); \
     } \
-}
+}*/
 
 
 // Function to measure time in seconds

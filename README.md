@@ -3,7 +3,7 @@
 * **`matrix.h`** – Main header file containing data structure definitions (`Dense`, `COO`, `CSR`) and function signatures.
 * **`mat_creator.hpp`** – Matrix generator (dense and controlled-sparsity matrices) in host memory.
 * **`M_Utility.hpp`** – generic useful functions
-* **`converter.cpp`** – Parser for `.mtx` files and conversion functions from dense format to `COO` and `CSR`.
+* **`converter.hpp`** – Parser for `.mtx` files and conversion functions from dense format to `COO` and `CSR`. **"eliminated"**
 * **`cpu_tester.cpp`** – Sequential CPU implementation used for result validation and speedup calculation.
 * **`kernels.cu`** – Custom CUDA kernels 
 * **`main.cu`** – Entry point and dispatcher: analyzes input matrices, selects the optimal computation strategy, and runs benchmarks.
@@ -39,15 +39,20 @@ The index of the matrixes i'm using have to start ALWAYS from 0.
 4. Optimized functions to try to have the fastes CPU calculus functions (to have a better comparison with the future gpu ones), used AI to help me doing this because to have better result i need to have the fastest cpu sequential calculus. Basically: by partitioning the matrices into fixed sub-blocks (32×32 or 64×64), data remains resident in the L1/L2 cache during computation. This reduces cache misses and improve spatial locality compared to the non-sub-blocks-dividing method. 
 ### Sparse_Matrix.h
 
+
+###d
+
 ### M_Utility.hpp
 1. Took existing timer and result check functions
 2. Changed a little bit the result check function: std::abs should be better than abs for decimal number, added inline and const to prevent error when called by different classes.
 
 ### mat_creator.hpp
-1. Wrote random generator with rand(), i've seen that is possible to use "uniform real distribution" to generate but it seemed useless to complicate the functions
-2. Changed from cpp to hpp (more useful)
-3. Corrected errors
-4. RandomFloat() function should generate numbers from 0.0 to 1.0 , this is good because i can use it to calculate random probability to confront with the sparsity one
+nnz:non-zero-elements
+- COO use lits of row, column, value across three arrays of length nnz. Simple but not optimal
+- CSR compresses the row array into a row_ptr array of length (rows + 1) storing the starting index of each row in the col_idx and values arrays. More difficult but optimal
+
+1. Asked AI to wrote a parser (haven't  found )
+
 ## kernel 
 ### naive dense kernel
 1. Creating the first dense x dense multiplication, implementing it using an existing matrix sum implementation
