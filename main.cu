@@ -206,6 +206,16 @@ int main() {
     Matrix<float> B_batch = matrix_Gen_Float(static_cast<size_t>(batch) * 128, 128);
     run_Test(handle, A_batch, B_batch, batch);
 
+    //Big matrices (stress testing my kernels)
+    Matrix<float> A_stress = matrix_Gen_Float(1024, 4096);
+    Matrix<float> B_stress = matrix_Gen_Float(4096, 1024);
+    run_Test(handle, A_stress, B_stress, 1);
+
+    int heavy_batch = 64;
+    Matrix<float> A_heavy_batch = matrix_Gen_Float(static_cast<size_t>(heavy_batch) * 256, 256);
+    Matrix<float> B_heavy_batch = matrix_Gen_Float(static_cast<size_t>(heavy_batch) * 256, 256);
+    run_Test(handle, A_heavy_batch, B_heavy_batch, heavy_batch);
+
     cublasDestroy(handle);
     return 0;
 }
