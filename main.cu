@@ -54,12 +54,12 @@ void kernel_Launcher(kernel_Type type, int tile_size, float* MatA, float* MatB, 
         }
     } else {
         if (type == kernel_Type::NAIVE) {
-            mul_MatrixNaive_3D<<<grid, block>>>(MatA, MatB, Matc, r, h, k, batch_dim);
+            mul_MatrixNaive_3D<<<grid, block>>>(MatA, MatB, MatC, r, h, k, batch_dim);
         } else if (type == kernel_Type::SHARED){
             if (tile_size == 16) {
-                mul_MatrixShared_3D<16><<<grid, block>>>(MatA, MatB, Matc, r, h, k, batch_dim);
+                mul_MatrixShared_3D<16><<<grid, block>>>(MatA, MatB, MatC, r, h, k, batch_dim);
             } else if (tile_size == 32) {
-                mul_MatrixShared_3D<32><<<grid, block>>>(MatA, MatB, Matc, r, h, k, batch_dim);
+                mul_MatrixShared_3D<32><<<grid, block>>>(MatA, MatB, MatC, r, h, k, batch_dim);
             } else {
                 throw std::invalid_argument("Only supported tile_size: 16, 32");
             }
@@ -97,26 +97,8 @@ void dispatcher(float* MatA, float* MatB, float* MatC, int r, int h, int k, int 
 }
 
 
-
-
-// Helper per misurare il tempo di esecuzione (in ms) di un lancio GPU
 template <typename LaunchFunc>
-double measureGpuMs(LaunchFunc launch) {
-    // Warm-up per evitare il costo di prima inizializzazione
-    launch();
-    CHECK(cudaDeviceSynchronize());
-
-    double t_start = cpuSecond();
-    launch();
-    CHECK(cudaDeviceSynchronize());
-    double t_end = cpuSecond();
-
-    return (t_end - t_start) * 1000.0;
-}
-
-
-template <typename LaunchFunc>
-void handle_Run(char* name, float* d_MatC, Matrix<float>& h_MatC, Matrix<float>& h_Ref, bool verify, LaunchFunc launch) {
+void handle_Run(const char* name, float* d_MatC, Matrix<float>& h_MatC, Matrix<float>& h_Ref, bool verify, LaunchFunc launch) {
     launch();
     CHECK(cudaDeviceSynchronize());
     double t_start = cpuSecond();

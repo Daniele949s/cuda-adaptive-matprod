@@ -1,5 +1,3 @@
-#include "Matrix.hpp"
-#include "M_Utility.hpp"
 #include <cuda_runtime.h>
 #include <stdio.h>
 #include <stdlib.h>

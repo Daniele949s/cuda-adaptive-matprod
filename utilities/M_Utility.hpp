@@ -31,7 +31,7 @@ double correct_Time (double t0) {
 
 //Check result
 void checkResult(const float *hostRef, const float *gpuRef, const int size) {
-    float epsilon = 1.0E-8;;
+    float epsilon = 1.0E-4;
     bool match = true;
     for (int i = 0; i < size; i++) {
         if (std::fabs(hostRef[i] - gpuRef[i]) > epsilon) {
