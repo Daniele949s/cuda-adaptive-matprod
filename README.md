@@ -4,7 +4,6 @@
 * **`mat_creator.hpp`** – Matrix generator (dense and controlled-sparsity matrices) in host memory.
 * **`M_Utility.hpp`** – generic useful functions
 * **`converter.hpp`** – Parser for `.mtx` files and conversion functions from dense format to `COO` and `CSR`. **"eliminated"**
-* **`cpu_tester.cpp`** – Sequential CPU implementation used for result validation and speedup calculation.
 * **`kernels.cu`** – Custom CUDA kernels 
 * **`main.cu`** – Entry point and dispatcher: analyzes input matrices, selects the optimal computation strategy, and runs benchmarks.
 * **`references.md`** – markdown files with links to website that helped me
@@ -47,6 +46,8 @@ The index of the matrixes i'm using have to start ALWAYS from 0.
 * **Small matrices (`< 64³`):** Uses the **Naive** kernel to avoid overhead.
 * **Medium matrices (`64³` to `256³`):** Uses **Shared Memory (`16×16` tiles)** to spawn more thread blocks and maximize GPU occupancy.
 * **Large matrices (`≥ 256³`):** Uses **Shared Memory (`32×32` tiles)** to maximize data reuse and minimize global memory accesses.
+4. implemented the function that executes tests and calculates time. Made the AI completely generate the code to do test for batch of matrix with CPU. Generally helped a lot with AI in this function to create better formatted otuput, calculate time ecc...
+5. Implemented the main with matrices generation
 
 ### M_Utility.hpp
 1. Took existing timer and result check functions

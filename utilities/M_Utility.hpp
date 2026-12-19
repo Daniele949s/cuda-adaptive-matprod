@@ -25,8 +25,12 @@ double cpuSecond() {
     return ((double)ts.tv_sec + (double)ts.tv_nsec * 1.e-9);
 }
 
+double correct_Time (double t0) {
+    return (cpuSecond() - t0) * 1000.0;
+}
+
 //Check result
-inline void checkResult(const float *hostRef, const float *gpuRef, const int size) {
+void checkResult(const float *hostRef, const float *gpuRef, const int size) {
     float epsilon = 1.0E-8;;
     bool match = true;
     for (int i = 0; i < size; i++) {

@@ -115,102 +115,74 @@ double measureGpuMs(LaunchFunc launch) {
 }
 
 
-/Test
-void run_Test(cublasHandle_t handle, int r, int h, int k, int batch_dim, bool run_cpu = true) {
-    std::cout << "\n====================================================================\n";
-    std::cout << "BENCHMARK: A(" << r << "x" << h << ") * B(" << h << "x" << k << ")"
-              << " | Batch = " << batch_dim << "\n";
-    std::cout << "====================================================================\n";
-
-    // 1. Generazione matrici con il tuo matrix_Gen_Float
-    Matrix<float> A = matrix_Gen_Float(static_cast<size_t>(batch_dim) * r, h);
-    Matrix<float> B = matrix_Gen_Float(static_cast<size_t>(batch_dim) * h, k);
-
-    Matrix<float> C_naive(static_cast<size_t>(batch_dim) * r, k);
-    Matrix<float> C_shared16(static_cast<size_t>(batch_dim) * r, k);
-    Matrix<float> C_shared32(static_cast<size_t>(batch_dim) * r, k);
-    Matrix<float> C_disp(static_cast<size_t>(batch_dim) * r, k);
-    Matrix<float> C_cublas(static_cast<size_t>(batch_dim) * r, k);
-
-    // 2. Allocazione memoria GPU e copia Host -> Device
-    size_t bytesA = A.data.size() * sizeof(float);
-    size_t bytesB = B.data.size() * sizeof(float);
-    size_t bytesC = C_naive.data.size() * sizeof(float);
-
-    float *d_A = nullptr, *d_B = nullptr, *d_C = nullptr;
-    CHECK(cudaMalloc(&d_A, bytesA));
-    CHECK(cudaMalloc(&d_B, bytesB));
-    CHECK(cudaMalloc(&d_C, bytesC));
-
-    CHECK(cudaMemcpy(d_A, A.data.data(), bytesA, cudaMemcpyHostToDevice));
-    CHECK(cudaMemcpy(d_B, B.data.data(), bytesB, cudaMemcpyHostToDevice));
-
-    // 3. Test CPU (usando operator* di Matrix.h e cpuSecond di M_Utility.hpp)
-    double cpu_ms = 0.0;
-    Matrix<float> C_cpu(1, 1);
-    if (run_cpu && batch_dim == 1) {
-        double t_start = cpuSecond();
-        C_cpu = A * B;
-        cpu_ms = (cpuSecond() - t_start) * 1000.0;
+template <typename LaunchFunc>
+void handle_Run(char* name, float* d_MatC, Matrix<float>& h_MatC, Matrix<float>& h_Ref, bool verify, LaunchFunc launch) {
+    launch();
+    CHECK(cudaDeviceSynchronize());
+    double t_start = cpuSecond();
+    launch();
+    CHECK(cudaDeviceSynchronize());
+    double ms = correct_Time(t_start);
+    std::cout << std::left << std::setw(12) << name
+              << std::right << std::setw(9) << std::fixed << std::setprecision(4) << ms << " ms  ";
+    if (verify) {
+        size_t bytesC = h_MatC.data.size() * sizeof(float);
+        CHECK(cudaMemcpy(h_MatC.data.data(), d_MatC, bytesC, cudaMemcpyDeviceToHost));
+        checkResult(h_Ref.data.data(), h_MatC.data.data(), static_cast<int>(h_MatC.data.size()));
+    } else {
+        std::cout << "\n";
     }
+}
 
-    // 4. Test GPU SENZA dispatcher (lanci espliciti)
-    double naive_ms = measureGpuMs([&]() {
-        kernel_Launcher(kernel_Type::NAIVE, 16, d_A, d_B, d_C, r, h, k, batch_dim);
-    });
-    CHECK(cudaMemcpy(C_naive.data.data(), d_C, bytesC, cudaMemcpyDeviceToHost));
+//Test
+void run_Test(cublasHandle_t handle, Matrix<float>& h_MatA, Matrix<float>& h_MatB, int batch_dim) {
+    int r = static_cast<int>(h_MatA.rows) / batch_dim;
+    int h = static_cast<int>(h_MatA.cols);
+    int k = static_cast<int>(h_MatB.cols);
 
-    double shared16_ms = measureGpuMs([&]() {
-        kernel_Launcher(kernel_Type::SHARED, 16, d_A, d_B, d_C, r, h, k, batch_dim);
-    });
-    CHECK(cudaMemcpy(C_shared16.data.data(), d_C, bytesC, cudaMemcpyDeviceToHost));
+    std::cout << "\n=== TEST A(" << r << "x" << h << ") * B(" << h << "x" << k << ") | batch=" << batch_dim << " ===\n";
 
-    double shared32_ms = measureGpuMs([&]() {
-        kernel_Launcher(kernel_Type::SHARED, 32, d_A, d_B, d_C, r, h, k, batch_dim);
-    });
-    CHECK(cudaMemcpy(C_shared32.data.data(), d_C, bytesC, cudaMemcpyDeviceToHost));
+    // Host output buffers
+    Matrix<float> h_MatC(static_cast<size_t>(batch_dim) * r, k);
+    Matrix<float> h_Ref(static_cast<size_t>(batch_dim) * r, k);
 
-    // 5. Test GPU CON dispatcher
-    double disp_ms = measureGpuMs([&]() {
-        dispatcher(d_A, d_B, d_C, r, h, k, batch_dim);
-    });
-    CHECK(cudaMemcpy(C_disp.data.data(), d_C, bytesC, cudaMemcpyDeviceToHost));
+    size_t bytesA = h_MatA.data.size() * sizeof(float);
+    size_t bytesB = h_MatB.data.size() * sizeof(float);
+    size_t bytesC = h_MatC.data.size() * sizeof(float);
 
-    // 6. Test cuBLAS
-    double cublas_ms = measureGpuMs([&]() {
-        cublas_Launcher(handle, d_A, d_B, d_C, r, h, k, batch_dim);
-    });
-    CHECK(cudaMemcpy(C_cublas.data.data(), d_C, bytesC, cudaMemcpyDeviceToHost));
+    float *MatA = nullptr, *MatB = nullptr, *MatC = nullptr;
+    CHECK(cudaMalloc(&MatA, bytesA));
+    CHECK(cudaMalloc(&MatB, bytesB));
+    CHECK(cudaMalloc(&MatC, bytesC));
+    CHECK(cudaMemcpy(MatA, h_MatA.data.data(), bytesA, cudaMemcpyHostToDevice));
+    CHECK(cudaMemcpy(MatB, h_MatB.data.data(), bytesB, cudaMemcpyHostToDevice));
 
-    // 7. Verifica correttezza con checkResult
-    const float* ref = (run_cpu && batch_dim == 1) ? C_cpu.data.data() : C_naive.data.data();
-    const int total_elems = static_cast<int>(C_naive.data.size());
-
-    std::cout << "[Check Naive]      "; checkResult(ref, C_naive.data.data(), total_elems);
-    std::cout << "[Check Shared 16]  "; checkResult(ref, C_shared16.data.data(), total_elems);
-    std::cout << "[Check Shared 32]  "; checkResult(ref, C_shared32.data.data(), total_elems);
-    std::cout << "[Check Dispatcher] "; checkResult(ref, C_disp.data.data(), total_elems);
-
-    // 8. Stampa riepilogo tempi e GFLOP/s
-    double total_flops = 2.0 * static_cast<double>(batch_dim) * r * h * k;
-    auto toGflops = [&](double ms) { return (ms > 0.0) ? (total_flops / (ms * 1e6)) : 0.0; };
-
-    std::cout << std::fixed << std::setprecision(4);
-    std::cout << "Metodo                  | Tempo (ms) | GFLOP/s\n";
-    std::cout << "------------------------|------------|----------\n";
-    if (run_cpu && batch_dim == 1) {
-        std::cout << "CPU Blocked (64x64)     | " << std::setw(10) << cpu_ms      << " | " << std::setw(8) << toGflops(cpu_ms)      << "\n";
+    //Calculus with CPU (simulating also batches of matrices)
+    double t0 = cpuSecond();
+    if (batch_dim == 1) {
+        h_Ref = h_MatA * h_MatB;
+    } else {
+        //Simulating batches
+        for (int b = 0; b < batch_dim; ++b) {
+            std::vector<float> subA(h_MatA.data.begin() + b * r * h, h_MatA.data.begin() + (b + 1) * r * h);
+            std::vector<float> subB(h_MatB.data.begin() + b * h * k, h_MatB.data.begin() + (b + 1) * h * k);
+            Matrix<float> res = Matrix<float>(r, h, subA) * Matrix<float>(h, k, subB);
+            std::copy(res.data.begin(), res.data.end(), h_Ref.data.begin() + b * r * k);
+        }
     }
-    std::cout << "GPU Naive (no disp)     | " << std::setw(10) << naive_ms    << " | " << std::setw(8) << toGflops(naive_ms)    << "\n";
-    std::cout << "GPU Shared 16 (no disp) | " << std::setw(10) << shared16_ms << " | " << std::setw(8) << toGflops(shared16_ms) << "\n";
-    std::cout << "GPU Shared 32 (no disp) | " << std::setw(10) << shared32_ms << " | " << std::setw(8) << toGflops(shared32_ms) << "\n";
-    std::cout << "GPU Dispatcher          | " << std::setw(10) << disp_ms     << " | " << std::setw(8) << toGflops(disp_ms)     << "\n";
-    std::cout << "cuBLAS                  | " << std::setw(10) << cublas_ms   << " | " << std::setw(8) << toGflops(cublas_ms)   << "\n";
+    std::cout << std::left << std::setw(12) << "CPU:" << std::right << std::setw(9)
+              << std::fixed << std::setprecision(4) << correct_Time(t0) << " ms\n";
 
-    // 9. Pulizia memoria GPU
-    CHECK(cudaFree(d_A));
-    CHECK(cudaFree(d_B));
-    CHECK(cudaFree(d_C));
+    // GPU execution
+    handle_Run("Naive:",      MatC, h_MatC, h_Ref, true,  [&]() { kernel_Launcher(kernel_Type::NAIVE,  16, MatA, MatB, MatC, r, h, k, batch_dim); });
+    handle_Run("Shared 16:",  MatC, h_MatC, h_Ref, true,  [&]() { kernel_Launcher(kernel_Type::SHARED, 16, MatA, MatB, MatC, r, h, k, batch_dim); });
+    handle_Run("Shared 32:",  MatC, h_MatC, h_Ref, true,  [&]() { kernel_Launcher(kernel_Type::SHARED, 32, MatA, MatB, MatC, r, h, k, batch_dim); });
+    handle_Run("Dispatcher:", MatC, h_MatC, h_Ref, true,  [&]() { dispatcher(MatA, MatB, MatC, r, h, k, batch_dim); });
+    handle_Run("cuBLAS:",     MatC, h_MatC, h_Ref, false, [&]() { cublas_Launcher(handle, MatA, MatB, MatC, r, h, k, batch_dim); });
+
+    CHECK(cudaFree(MatA));
+    CHECK(cudaFree(MatB));
+    CHECK(cudaFree(MatC));
 }
 
 // ============================================================================
@@ -223,18 +195,35 @@ int main() {
     CHECK(cudaGetDeviceProperties(&prop, 0));
     std::cout << "GPU attiva: " << prop.name << "\n";
 
-    // Test 2D quadrati (confronto TILE_SIZE 16 vs 32)
-    runBenchmarkCase(512,  512,  512,  1, 32, true);
-    runBenchmarkCase(1024, 1024, 1024, 1, 16, true);
-    runBenchmarkCase(1024, 1024, 1024, 1, 32, false);
-    runBenchmarkCase(2048, 2048, 2048, 1, 32, false);
-    runBenchmarkCase(4096, 4096, 4096, 1, 32, false);
+    cublasHandle_t handle;
+    cublasCreate(&handle);
 
-    // Test 2D rettangolari non multipli di 32 (verifica boundary check)
-    runBenchmarkCase(1000, 1500, 800,  1, 32, false);
+    //2D small dense quadratic matrices
+    Matrix<float> A_small = matrix_Gen_Float(32, 32);
+    Matrix<float> B_small = matrix_Gen_Float(32, 32);
+    run_Test(handle, A_small, B_small, 1);
 
-    // Test 3D batched
-    runBenchmarkCase(256,  256,  256, 32, 32, false);
+    //2D medium dense quadratic matrices
+    Matrix<float> A_med = matrix_Gen_Float(128, 128);
+    Matrix<float> B_med = matrix_Gen_Float(128, 128);
+    run_Test(handle, A_med, B_med, 1);
 
+    //2D big dense quadratic matrices
+    Matrix<float> A_large = matrix_Gen_Float(1024, 1024);
+    Matrix<float> B_large = matrix_Gen_Float(1024, 1024);
+    run_Test(handle, A_large, B_large, 1);
+
+    //2D small dense non quadratic matrices
+    Matrix<float> A_rect = matrix_Gen_Float(300, 450);
+    Matrix<float> B_rect = matrix_Gen_Float(450, 200);
+    run_Test(handle, A_rect, B_rect, 1);
+
+    //3D dense test
+    int batch = 8;
+    Matrix<float> A_batch = matrix_Gen_Float(static_cast<size_t>(batch) * 128, 128);
+    Matrix<float> B_batch = matrix_Gen_Float(static_cast<size_t>(batch) * 128, 128);
+    run_Test(handle, A_batch, B_batch, batch);
+
+    cublasDestroy(handle);
     return 0;
 }
