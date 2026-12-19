@@ -1,0 +1,88 @@
+
+
+GPU attiva: NVIDIA A100-SXM4-40GB
+
+=== TEST A(32x32) * B(32x32) | batch=1 ===
+CPU:           0.0167 ms
+Naive:         0.0153 ms  Arrays match.
+
+Shared 16:     0.0136 ms  Arrays match.
+
+Shared 32:     0.0131 ms  Arrays match.
+
+Dispatcher:    0.0134 ms  Arrays match.
+
+cuBLAS:        0.0300 ms  
+
+=== TEST A(128x128) * B(128x128) | batch=1 ===
+CPU:           0.5083 ms
+Naive:         0.0191 ms  Arrays match.
+
+Shared 16:     0.0148 ms  Arrays match.
+
+Shared 32:     0.0160 ms  Arrays match.
+
+Dispatcher:    0.0141 ms  Arrays match.
+
+cuBLAS:        0.0217 ms  
+
+=== TEST A(1024x1024) * B(1024x1024) | batch=1 ===
+CPU:         305.1031 ms
+Naive:         0.8259 ms  Arrays match.
+
+Shared 16:     0.4950 ms  Arrays match.
+
+Shared 32:     0.4513 ms  Arrays match.
+
+Dispatcher:    0.4530 ms  Arrays match.
+
+cuBLAS:        0.1566 ms  
+
+=== TEST A(300x450) * B(450x200) | batch=1 ===
+CPU:           6.1324 ms
+Naive:         0.0451 ms  Arrays match.
+
+Shared 16:     0.0348 ms  Arrays match.
+
+Shared 32:     0.0381 ms  Arrays match.
+
+Dispatcher:    0.0370 ms  Arrays match.
+
+cuBLAS:        0.0305 ms  
+
+=== TEST A(128x128) * B(128x128) | batch=8 ===
+CPU:           4.2229 ms
+Naive:         0.0300 ms  Arrays match.
+
+Shared 16:     0.0215 ms  Arrays match.
+
+Shared 32:     0.0241 ms  Arrays match.
+
+Dispatcher:    0.0327 ms  Arrays match.
+
+cuBLAS:        0.0458 ms  
+
+=== TEST A(1024x4096) * B(4096x1024) | batch=1 ===
+CPU:        1187.1421 ms
+Naive:         3.9997 ms  Arrays do not match!
+host 1024.85 gpu 1024.85 at current 10
+Shared 16:     2.4068 ms  Arrays do not match!
+host 1024.85 gpu 1024.85 at current 10
+Shared 32:     2.2418 ms  Arrays do not match!
+host 1024.85 gpu 1024.85 at current 10
+Dispatcher:    2.2442 ms  Arrays do not match!
+host 1024.85 gpu 1024.85 at current 10
+cuBLAS:        0.6371 ms  
+
+=== TEST A(256x256) * B(256x256) | batch=64 ===
+CPU:         261.5674 ms
+Naive:         1.1206 ms  Arrays match.
+
+Shared 16:     0.6166 ms  Arrays match.
+
+Shared 32:     0.5591 ms  Arrays match.
+
+Dispatcher:    0.5598 ms  Arrays match.
+
+cuBLAS:        0.2155 ms  
+

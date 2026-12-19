@@ -20,7 +20,7 @@ nvcc -O3 -arch=native main.cu -lcublas -o cuAdaptGEMM
 ## Hardware
 
 Having google pro i have also google colab pro. So i can use an L4 or a A100 Gpu.
-I'll use mainly the L4, using the A100 maybe for final tests (just to see)
+I'll both
 
 # Todo
 
