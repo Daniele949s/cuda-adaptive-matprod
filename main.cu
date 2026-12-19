@@ -167,9 +167,7 @@ void run_Test(cublasHandle_t handle, Matrix<float>& h_MatA, Matrix<float>& h_Mat
     CHECK(cudaFree(MatC));
 }
 
-// ============================================================================
-// MAIN
-// ============================================================================
+//main
 int main() {
     srand(42);
 
