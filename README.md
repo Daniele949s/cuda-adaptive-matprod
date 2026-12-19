@@ -40,7 +40,13 @@ The index of the matrixes i'm using have to start ALWAYS from 0.
 ### Sparse_Matrix.h
 
 
-###d
+### main.cu
+1. first made the launcher of kernels, to pass a compile time tile size i can use <<>>
+2. implemented calculation of grid and blocks dimension
+3. implemented dispatcher (only work with matrix dimension rn), it selects the optimal CUDA kernel based on total workload size
+* **Small matrices (`< 64³`):** Uses the **Naive** kernel to avoid overhead.
+* **Medium matrices (`64³` to `256³`):** Uses **Shared Memory (`16×16` tiles)** to spawn more thread blocks and maximize GPU occupancy.
+* **Large matrices (`≥ 256³`):** Uses **Shared Memory (`32×32` tiles)** to maximize data reuse and minimize global memory accesses.
 
 ### M_Utility.hpp
 1. Took existing timer and result check functions
@@ -50,8 +56,6 @@ The index of the matrixes i'm using have to start ALWAYS from 0.
 nnz:non-zero-elements
 - COO use lits of row, column, value across three arrays of length nnz. Simple but not optimal
 - CSR compresses the row array into a row_ptr array of length (rows + 1) storing the starting index of each row in the col_idx and values arrays. More difficult but optimal
-
-1. Asked AI to wrote a parser (haven't  found )
 
 ## kernel 
 ### naive dense kernel
