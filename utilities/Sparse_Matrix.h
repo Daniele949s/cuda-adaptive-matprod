@@ -48,6 +48,14 @@ struct SparseMatrixCSR {
         }
         return C;
     }
+
+    static float getSparsity(const Matrix<T>& dense) {
+        size_t zeros = 0;
+        for (const T& val : dense.data) {
+            if (val == static_cast<T>(0)) zeros++;
+        }
+        return static_cast<float>(zeros) / static_cast<float>(dense.data.size());
+    }
 };
 
 #endif

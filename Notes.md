@@ -76,3 +76,15 @@ I will do nothing for now. Doing these things will probably require a much heavi
 
 ### Row-Splitting
 1. I will use register tiling (because there is in the paper's algorithm). It stores data in thread-private registers. In the dense case i used shared memory tiling (that share data blocks across threads)
+2. Mapped 1 warp to 1 row of matrix A, while each thread inside the warp handles a different column of B/C
+3. threads load 32 non-zeros of the row and broadcast them directly through registers using __shfl_sync
+
+**summary**: Row-Splitting divides the matrix into rows and stores the CSR coordinates in thread-private registers. It assigns 1 warp per row of A, and each thread inside the warp handles a different column of B and C. Finally, threads load the non-zeros from global memory into their private registers and broadcast them across the warp via registers (__shfl_sync).
+
+### Merge-based
+1. split the algorithm into two separate kernels (using a NZ_PER_BLOCK template parameter, similar to tile_size in the dense shared memory kernel). The paper suggests it to not re-do operations
+2. First kernel does a binary search on row_ptr so every block gets assigned the exact same number of non-zeros NZ_PER_BLOCK and knows which row it starts from
+3. Second kernel each warp processes its assigned chunk of non-zeros in groups of 32
+4. Whenever the non-zero index crosses a row boundary row_ptr, the warp flushes the accumulated product into MatC. If the row is fully inside the block it does a direct write; if the row is split across two blocks it uses atomicAdd to avoid race conditions.
+
+**summary**: The first kernel performs a binary search on row_ptr so that each chunk of the matrix is assigned the same number of non-zeros and knows which row it starts from. The second kernel makes each warp process its assigned chunk in groups of 32; when the non-zero index crosses a row boundary, the warp writes the product to MatC, handling race conditions (direct write vs. atomicAdd).
