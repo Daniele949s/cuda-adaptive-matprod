@@ -1,3 +1,4 @@
 {
-    "C_Cpp.errorSquiggles": "disabled"
+    "C_Cpp.errorSquiggles": "disabled",
+    "cmake.sourceDirectory": "/home/daniele949/Desktop/Scuola/1 Anno Magistrale/1 semestre/Sistemi di elaborazione accellerata/cuda-adaptive-matprod/include/fast_float"
 }

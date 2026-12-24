@@ -20,7 +20,7 @@ struct Matrix {
   }
 
   // Print Matrix 
-  void print() const {
+  void print()  {
     for (size_t i = 0; i < rows; ++i) {
       for (size_t j = 0; j < cols; ++j)
         std::cout << std::fixed << std::setprecision(4) << std::setw(10)
@@ -29,14 +29,14 @@ struct Matrix {
     }
   }
 
-  void print(const std::string &text) const {
+  void print(const std::string &text) {
     std::cout << text << std::endl;
     print();
     std::cout << std::endl;
   }
 
   // Matrix multiplication
-  Matrix operator*(const Matrix &other) const {
+  Matrix operator*(const  Matrix &other)  const {
       if (cols != other.rows)
           throw std::invalid_argument("Invalid dimensions for matrix multiplication.");
 

@@ -11,7 +11,9 @@
 #include "utilities/Matrix.h"
 #include "utilities/mat_creator.hpp"
 #include "utilities/M_Utility.hpp"
-#include "kernels.cu"
+#include "dense_kernels.cu"
+#include "sparse_kernels.cu"
+
 
 //Function to check CUDA errors
 #define CHECK(call) \

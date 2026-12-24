@@ -9,7 +9,7 @@
 // CUDA kernels for matrix multiplication 
 
 //Naive 3D case (useful for batches of matrix)
-__global__ void mul_MatrixNaive_3D(float *MatA, float *MatB, float *MatC, int r, int h, int k, int batch_dim) {
+__global__ void mul_MatrixNaive_3D(const float *__restrict__ MatA, const float *__restrict__ MatB, float *__restrict__ MatC, int r, int h, int k, int batch_dim) {
 
     //Matrix A has r rows and h column
     //Matrix B has h rows and k column 
@@ -29,7 +29,7 @@ __global__ void mul_MatrixNaive_3D(float *MatA, float *MatB, float *MatC, int r,
 }
 
 //Naive 2D case  
-__global__ void mul_MatrixNaive_2D(float *MatA, float *MatB, float *MatC, int r, int h, int k) {
+__global__ void mul_MatrixNaive_2D(const float *__restrict__ MatA, const float *__restrict__ MatB, float *__restrict__ MatC, int r, int h, int k) {
 
     //Matrix A has r rows and h column
     //Matrix B has h rows and k column 
@@ -50,7 +50,7 @@ __global__ void mul_MatrixNaive_2D(float *MatA, float *MatB, float *MatC, int r,
 
 //Shared memory 3D case 
 template <int TILE_SIZE> //dynamic choice of the tile size
-__global__ void mul_MatrixShared_3D(float *MatA, float *MatB, float *MatC, int r, int h, int k, int batch_dim)
+__global__ void mul_MatrixShared_3D(const float *__restrict__ MatA, const float *__restrict__ MatB, float *__restrict__ MatC, int r, int h, int k, int batch_dim)
 {
     //Shared memory for tiles of A and B
     __shared__ float shared_A[TILE_SIZE][TILE_SIZE];
@@ -103,7 +103,7 @@ __global__ void mul_MatrixShared_3D(float *MatA, float *MatB, float *MatC, int r
 
 //Shared memory 2D case 
 template <int TILE_SIZE> //dynamic choice of the tile size
-__global__ void mul_MatrixShared_2D(float *MatA, float *MatB, float *MatC, int r, int h, int k)
+__global__ void mul_MatrixShared_2D(const float *__restrict__ MatA, const float *__restrict__ MatB, float *__restrict__ MatC, int r, int h, int k)
 {
     //Shared memory for tiles of A and B
     __shared__ float shared_A[TILE_SIZE][TILE_SIZE];
