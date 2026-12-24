@@ -15,5 +15,5 @@
 First access to google colab via web or cli then:
 
 ```bash
-nvcc -O3 -arch=native main.cu -lcublas -o cuAdaptGEMM
+nvcc -O3 -arch=native main.cu -lcublas -lcusparse -o cuAdaptGEMM
 ```

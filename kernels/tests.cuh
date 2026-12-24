@@ -7,10 +7,18 @@
 #include <iomanip>
 #include <vector>
 
+#include "../utilities/Matrix.h"
+#include "../utilities/Sparse_Matrix.h"
+#include "../utilities/M_Utility.hpp"
+#include "dispatcher.cuh"
+
 template <typename LaunchFunc>
-void handle_Run(const char* name, float* d_MatC, Matrix<float>& h_MatC, Matrix<float>& h_Ref, bool verify, LaunchFunc launch) {
+inline void handle_Run(const char* name, float* d_MatC, Matrix<float>& h_MatC, Matrix<float>& h_Ref, bool verify, LaunchFunc launch) {
+    size_t bytesC = h_MatC.data.size() * sizeof(float);
+    CHECK(cudaMemset(d_MatC, 0, bytesC));
     launch();
     CHECK(cudaDeviceSynchronize());
+    CHECK(cudaMemset(d_MatC, 0, bytesC));
     double t_start = cpuSecond();
     launch();
     CHECK(cudaDeviceSynchronize());
@@ -18,7 +26,6 @@ void handle_Run(const char* name, float* d_MatC, Matrix<float>& h_MatC, Matrix<f
     std::cout << std::left << std::setw(16) << name
               << std::right << std::setw(9) << std::fixed << std::setprecision(4) << ms << " ms  ";
     if (verify) {
-        size_t bytesC = h_MatC.data.size() * sizeof(float);
         CHECK(cudaMemcpy(h_MatC.data.data(), d_MatC, bytesC, cudaMemcpyDeviceToHost));
         checkResult(h_Ref.data.data(), h_MatC.data.data(), static_cast<int>(h_MatC.data.size()));
     } else {
@@ -27,7 +34,7 @@ void handle_Run(const char* name, float* d_MatC, Matrix<float>& h_MatC, Matrix<f
 }
 
 // Dense Test (2D & 3D)
-void run_Test(cublasHandle_t handle, Matrix<float>& h_MatA, Matrix<float>& h_MatB, int batch_dim) {
+inline void run_Test(cublasHandle_t handle, Matrix<float>& h_MatA, Matrix<float>& h_MatB, int batch_dim) {
     int r = static_cast<int>(h_MatA.rows) / batch_dim;
     int h = static_cast<int>(h_MatA.cols);
     int k = static_cast<int>(h_MatB.cols);
@@ -65,14 +72,11 @@ void run_Test(cublasHandle_t handle, Matrix<float>& h_MatA, Matrix<float>& h_Mat
               << std::fixed << std::setprecision(4) << correct_Time(t0) << " ms\n";
 
     // GPU execution
-    handle_Run("Naive:",      MatC, h_MatC, h_Ref, true,  [&]() { kernel_Launcher(kernel_Type::NAIVE,  16, MatA, MatB, MatC, r, h, k, batch_dim); });
-    handle_Run("Shared 16:",  MatC, h_MatC, h_Ref, true,  [&]() { kernel_Launcher(kernel_Type::SHARED, 16, MatA, MatB, MatC, r, h, k, batch_dim); });
-    handle_Run("Shared 32:",  MatC, h_MatC, h_Ref, true,  [&]() { kernel_Launcher(kernel_Type::SHARED, 32, MatA, MatB, MatC, r, h, k, batch_dim); });
-    handle_Run("cuBLAS:",     MatC, h_MatC, h_Ref, false, [&]() { cublas_Launcher(handle, MatA, MatB, MatC, r, h, k, batch_dim); });
-    handle_Run("Dispatcher:", MatC, h_MatC, h_Ref, true,  [&]() {
-        float sp = (batch_dim == 1) ? SparseMatrixCSR<float>::getSparsity(h_MatA) : 0.0f;
-        dispatcher(MatA, MatB, MatC, r, h, k, batch_dim, sp);
-    });
+    handle_Run("Naive:",      MatC, h_MatC, h_Ref, true, [&]() { kernel_Launcher(kernel_Type::NAIVE,  16, MatA, MatB, MatC, r, h, k, batch_dim); });
+    handle_Run("Shared 16:",  MatC, h_MatC, h_Ref, true, [&]() { kernel_Launcher(kernel_Type::SHARED, 16, MatA, MatB, MatC, r, h, k, batch_dim); });
+    handle_Run("Shared 32:",  MatC, h_MatC, h_Ref, true, [&]() { kernel_Launcher(kernel_Type::SHARED, 32, MatA, MatB, MatC, r, h, k, batch_dim); });
+    handle_Run("cuBLAS:",     MatC, h_MatC, h_Ref, true, [&]() { cublas_Launcher(handle, MatA, MatB, MatC, r, h, k, batch_dim); });
+    handle_Run("Dispatcher:", MatC, h_MatC, h_Ref, true, [&]() { dispatcher(MatA, MatB, MatC, r, h, k, batch_dim); });
 
     CHECK(cudaFree(MatA));
     CHECK(cudaFree(MatB));
@@ -80,8 +84,8 @@ void run_Test(cublasHandle_t handle, Matrix<float>& h_MatA, Matrix<float>& h_Mat
 }
 
 // Sparse Test (2D only: Sparse A * Dense B)
-void run_Sparse_Test(cublasHandle_t cublas_handle, cusparseHandle_t cusparse_handle,
-                     Matrix<float>& h_MatA, Matrix<float>& h_MatB, float sparsity_label) {
+inline void run_Sparse_Test(cublasHandle_t cublas_handle, cusparseHandle_t cusparse_handle,
+                            Matrix<float>& h_MatA, Matrix<float>& h_MatB, float sparsity_label) {
     int r = static_cast<int>(h_MatA.rows);
     int h = static_cast<int>(h_MatA.cols);
     int k = static_cast<int>(h_MatB.cols);
@@ -120,35 +124,32 @@ void run_Sparse_Test(cublasHandle_t cublas_handle, cusparseHandle_t cusparse_han
     // cuSPARSE descriptors & workspace
     cusparseSpMatDescr_t matA_sp;
     cusparseDnMatDescr_t matB_dn, matC_dn;
-    cusparseCreateCsr(&matA_sp, r, h, nnz, d_rp, d_ci, d_val,
-                      CUSPARSE_INDEX_32I, CUSPARSE_INDEX_32I, CUSPARSE_INDEX_BASE_ZERO, CUDA_R_32F);
-    cusparseCreateDnMat(&matB_dn, h, k, k, MatB, CUDA_R_32F, CUSPARSE_ORDER_ROW);
-    cusparseCreateDnMat(&matC_dn, r, k, k, MatC, CUDA_R_32F, CUSPARSE_ORDER_ROW);
+    CHECK_CUSPARSE(cusparseCreateCsr(&matA_sp, r, h, nnz, d_rp, d_ci, d_val,
+                                     CUSPARSE_INDEX_32I, CUSPARSE_INDEX_32I, CUSPARSE_INDEX_BASE_ZERO, CUDA_R_32F));
+    CHECK_CUSPARSE(cusparseCreateDnMat(&matB_dn, h, k, k, MatB, CUDA_R_32F, CUSPARSE_ORDER_ROW));
+    CHECK_CUSPARSE(cusparseCreateDnMat(&matC_dn, r, k, k, MatC, CUDA_R_32F, CUSPARSE_ORDER_ROW));
 
     float alpha = 1.0f, beta = 0.0f;
     size_t bufferSize = 0;
     void* dBuffer = nullptr;
-    cusparseSpMM_bufferSize(cusparse_handle, CUSPARSE_OPERATION_NON_TRANSPOSE, CUSPARSE_OPERATION_NON_TRANSPOSE,
-                            &alpha, matA_sp, matB_dn, &beta, matC_dn, CUDA_R_32F, CUSPARSE_SPMM_ALG_DEFAULT, &bufferSize);
+    CHECK_CUSPARSE(cusparseSpMM_bufferSize(cusparse_handle, CUSPARSE_OPERATION_NON_TRANSPOSE, CUSPARSE_OPERATION_NON_TRANSPOSE,
+                                           &alpha, matA_sp, matB_dn, &beta, matC_dn, CUDA_R_32F, CUSPARSE_SPMM_ALG_DEFAULT, &bufferSize));
     if (bufferSize > 0) CHECK(cudaMalloc(&dBuffer, bufferSize));
 
     // Benchmarks
-    handle_Run("Shared 32:",     MatC, h_MatC, h_Ref, true,  [&]() { kernel_Launcher(kernel_Type::SHARED,        32,  MatA, MatB, MatC, r, h, k, 1); });
-    handle_Run("cuBLAS:",        MatC, h_MatC, h_Ref, false, [&]() { cublas_Launcher(cublas_handle, MatA, MatB, MatC, r, h, k, 1); });
-    handle_Run("Row-Splitting:", MatC, h_MatC, h_Ref, true,  [&]() { kernel_Launcher(kernel_Type::ROW_SPLITTING, 0,   d_rp, d_ci, d_val, MatB, MatC, nullptr, r, k, nnz); });
-    handle_Run("Merge 128:",     MatC, h_MatC, h_Ref, true,  [&]() { kernel_Launcher(kernel_Type::MERGE_BASED,   128, d_rp, d_ci, d_val, MatB, MatC, d_tiles, r, k, nnz); });
-    handle_Run("Merge 256:",     MatC, h_MatC, h_Ref, true,  [&]() { kernel_Launcher(kernel_Type::MERGE_BASED,   256, d_rp, d_ci, d_val, MatB, MatC, d_tiles, r, k, nnz); });
-    handle_Run("cuSPARSE:",      MatC, h_MatC, h_Ref, false, [&]() { cusparse_Launcher(cusparse_handle, matA_sp, matB_dn, matC_dn, dBuffer); });
-    handle_Run("Dispatcher:",    MatC, h_MatC, h_Ref, true,  [&]() {
-        float sp = SparseMatrixCSR<float>::getSparsity(h_MatA);
-        dispatcher(MatA, MatB, MatC, r, h, k, 1, sp, d_rp, d_ci, d_val, d_tiles, nnz);
-    });
+    handle_Run("Shared 32:",     MatC, h_MatC, h_Ref, true, [&]() { kernel_Launcher(kernel_Type::SHARED,        32,  MatA, MatB, MatC, r, h, k, 1); });
+    handle_Run("cuBLAS:",        MatC, h_MatC, h_Ref, true, [&]() { cublas_Launcher(cublas_handle, MatA, MatB, MatC, r, h, k, 1); });
+    handle_Run("Row-Splitting:", MatC, h_MatC, h_Ref, true, [&]() { kernel_Launcher(kernel_Type::ROW_SPLITTING, 0,   d_rp, d_ci, d_val, MatB, MatC, nullptr, r, k, nnz); });
+    handle_Run("Merge 128:",     MatC, h_MatC, h_Ref, true, [&]() { kernel_Launcher(kernel_Type::MERGE_BASED,   128, d_rp, d_ci, d_val, MatB, MatC, d_tiles, r, k, nnz); });
+    handle_Run("Merge 256:",     MatC, h_MatC, h_Ref, true, [&]() { kernel_Launcher(kernel_Type::MERGE_BASED,   256, d_rp, d_ci, d_val, MatB, MatC, d_tiles, r, k, nnz); });
+    handle_Run("cuSPARSE:",      MatC, h_MatC, h_Ref, true, [&]() { cusparse_Launcher(cusparse_handle, matA_sp, matB_dn, matC_dn, dBuffer); });
+    handle_Run("Dispatcher:",    MatC, h_MatC, h_Ref, true, [&]() { dispatcher(d_rp, d_ci, d_val, MatB, MatC, d_tiles, r, k, nnz); });
 
     // Cleanup
     if (dBuffer) CHECK(cudaFree(dBuffer));
-    cusparseDestroySpMat(matA_sp);
-    cusparseDestroyDnMat(matB_dn);
-    cusparseDestroyDnMat(matC_dn);
+    CHECK_CUSPARSE(cusparseDestroySpMat(matA_sp));
+    CHECK_CUSPARSE(cusparseDestroyDnMat(matB_dn));
+    CHECK_CUSPARSE(cusparseDestroyDnMat(matC_dn));
     CHECK(cudaFree(MatA));  CHECK(cudaFree(MatB)); CHECK(cudaFree(MatC));
     CHECK(cudaFree(d_rp));  CHECK(cudaFree(d_ci)); CHECK(cudaFree(d_val)); CHECK(cudaFree(d_tiles));
 }

@@ -36,8 +36,9 @@ __global__ void mul_SparseMatrix_RowSplitting_2D( const int* __restrict__ row_pt
         }
 
         //share each non-zero across all 32 columns of B
-        #pragma unroll
-        for (int ii = 0; ii < 32; ++ii) {
+        int chunk_len = row_end - jj_start;
+        if (chunk_len > 32) chunk_len = 32;
+        for (int ii = 0; ii < chunk_len; ++ii) {
             // Every thread in the warp (activated by 0xffffffff) reads directly from lane ii
             // via register-to-register shuffle, bypassing global and shared memory
             int   c = __shfl_sync(0xffffffff, col, ii);

@@ -1,5 +1,4 @@
-#ifndef SPARSE_MATRIX_H
-#define SPARSE_MATRIX_H
+#pragma once
 
 #include <vector>
 #include <stdexcept>
@@ -11,8 +10,6 @@ struct SparseMatrixCSR {
     std::vector<int> row_ptr;
     std::vector<int> col_idx;
     std::vector<T>   values;
-
-    SparseMatrixCSR() : rows(0), cols(0), nnz(0) {}
 
     //conversion to csr
     SparseMatrixCSR(const Matrix<T>& dense) : rows(dense.rows), cols(dense.cols), nnz(0), row_ptr(dense.rows + 1, 0) {
@@ -48,14 +45,4 @@ struct SparseMatrixCSR {
         }
         return C;
     }
-
-    static float getSparsity(const Matrix<T>& dense) {
-        size_t zeros = 0;
-        for (const T& val : dense.data) {
-            if (val == static_cast<T>(0)) zeros++;
-        }
-        return static_cast<float>(zeros) / static_cast<float>(dense.data.size());
-    }
 };
-
-#endif
