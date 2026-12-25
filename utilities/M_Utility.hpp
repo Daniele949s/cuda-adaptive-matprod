@@ -68,5 +68,5 @@ inline void checkResult(const float *hostRef, const float *gpuRef, const int siz
             break;
         }
     }
-    if (match) printf("Arrays match.\n\n");
+    if (match) printf("Arrays match.\n");
 }
