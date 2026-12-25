@@ -52,8 +52,7 @@ inline void kernel_Launcher(kernel_Type type, int nz_per_block, const int* row_p
         mul_SparseMatrix_RowSplitting_2D<<<grid, block>>>(row_ptr, col_idx, values, MatB, MatC, r, k);
     } else if (type == kernel_Type::MERGE_BASED) {
         int num_tiles = (nnz + nz_per_block - 1) / nz_per_block;
-        CHECK(cudaMemset(MatC, 0, static_cast<size_t>(r) * k * sizeof(float)));
-
+        
         dim3 gridP((num_tiles + 256) / 256);
         dim3 gridC(num_tiles, (k + 31) / 32);
 
