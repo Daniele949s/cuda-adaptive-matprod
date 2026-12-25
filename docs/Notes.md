@@ -7,9 +7,9 @@ I'll both
 
 1. Implement dense kernel - parser - cpu_tester (for dense mtx) - header file - dense mtx generator
 2. Extend kernel, generator and tester for dense x sparse 
-3. Extend kernel and tester for sparse x sparse 
+3. Extend kernel and tester for sparse x sparse !! not for now !!
 4. Create main
-5. I've seen that my optimized functions, independently if they are AI optimized, are not optimal at all. Check existing open source libraries like OpenBLAS to upgrade mine.
+5. Review and fully comment the code
 5. Create report
 
 
