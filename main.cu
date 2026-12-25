@@ -21,6 +21,7 @@ int main() {
 
     cublasHandle_t handle;
     CHECK_CUBLAS(cublasCreate(&handle));
+    CHECK_CUBLAS(cublasSetMathMode(handle, CUBLAS_PEDANTIC_MATH));
 
     cusparseHandle_t cusparse_handle;
     CHECK_CUSPARSE(cusparseCreate(&cusparse_handle));
@@ -62,30 +63,31 @@ int main() {
     Matrix<float> B_heavy_batch = matrix_Gen_Float(static_cast<size_t>(heavy_batch) * 256, 256);
     run_Test(handle, A_heavy_batch, B_heavy_batch, heavy_batch);
 
-    //2D sparse high sparsity (dispatcher -> Row-Splitting)
-    Matrix<float> A_sp99 = sparse_Matrix_Gen_Float(1024, 1024, 0.99f);
-    Matrix<float> B_sp99 = matrix_Gen_Float(1024, 1024);
-    run_Sparse_Test(handle, cusparse_handle, A_sp99, B_sp99, 0.99f);
-
-    //2D sparse medium sparsity (dispatcher -> Merge-Based)
-    Matrix<float> A_sp95 = sparse_Matrix_Gen_Float(1024, 1024, 0.95f);
-    Matrix<float> B_sp95 = matrix_Gen_Float(1024, 1024);
-    run_Sparse_Test(handle, cusparse_handle, A_sp95, B_sp95, 0.95f);
+    //2D uniform sparse sweep on 1024x1024 (Shared 32 vs Row-Splitting crossover)
+    for (float sp : {0.50f, 0.70f, 0.80f, 0.90f, 0.95f, 0.98f, 0.99f}) {
+        Matrix<float> A_sp = sparse_Matrix_Gen_Float(1024, 1024, sp);
+        Matrix<float> B_sp = matrix_Gen_Float(1024, 1024);
+        run_Sparse_Test(handle, cusparse_handle, A_sp, B_sp, sp);
+    }
 
     //2D sparse non quadratic matrices
     Matrix<float> A_sp_rect = sparse_Matrix_Gen_Float(512, 1024, 0.97f);
     Matrix<float> B_sp_rect = matrix_Gen_Float(1024, 512);
     run_Sparse_Test(handle, cusparse_handle, A_sp_rect, B_sp_rect, 0.97f);
 
-    //2D sparse below threshold (dispatcher -> Dense fallback)
-    Matrix<float> A_sp80 = sparse_Matrix_Gen_Float(1024, 1024, 0.80f);
-    Matrix<float> B_sp80 = matrix_Gen_Float(1024, 1024);
-    run_Sparse_Test(handle, cusparse_handle, A_sp80, B_sp80, 0.80f);
-
     //Big sparse matrices (stress testing sparse kernels)
     Matrix<float> A_sp_stress = sparse_Matrix_Gen_Float(2048, 2048, 0.98f);
     Matrix<float> B_sp_stress = matrix_Gen_Float(2048, 2048);
     run_Sparse_Test(handle, cusparse_handle, A_sp_stress, B_sp_stress, 0.98f);
+
+    //2D skewed sparse matrices (dispatcher -> Merge-Based)
+    Matrix<float> A_skew_1024 = skewed_Sparse_Matrix_Gen_Float(1024, 1024, 0.02f, 0.60f, 0.002f);
+    Matrix<float> B_skew_1024 = matrix_Gen_Float(1024, 1024);
+    run_Sparse_Test(handle, cusparse_handle, A_skew_1024, B_skew_1024, SparseMatrixCSR<float>::getSparsity(A_skew_1024));
+
+    Matrix<float> A_skew_2048 = skewed_Sparse_Matrix_Gen_Float(2048, 2048, 0.02f, 0.60f, 0.002f);
+    Matrix<float> B_skew_2048 = matrix_Gen_Float(2048, 2048);
+    run_Sparse_Test(handle, cusparse_handle, A_skew_2048, B_skew_2048, SparseMatrixCSR<float>::getSparsity(A_skew_2048));
 
     CHECK_CUSPARSE(cusparseDestroy(cusparse_handle));
     CHECK_CUBLAS(cublasDestroy(handle));

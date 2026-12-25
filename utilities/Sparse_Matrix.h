@@ -45,4 +45,23 @@ struct SparseMatrixCSR {
         }
         return C;
     }
+
+    static float getSparsity(const Matrix<T>& dense) {
+        size_t zeros = 0;
+        for (const T& val : dense.data) {
+            if (val == static_cast<T>(0)) zeros++;
+        }
+        return static_cast<float>(zeros) / static_cast<float>(dense.data.size());
+    }
+
+    float getSkewRatio() const {
+        if (nnz == 0 || rows == 0) return 0.0f;
+        int max_row_nnz = 0;
+        for (size_t i = 0; i < rows; ++i) {
+            int row_nnz = row_ptr[i + 1] - row_ptr[i];
+            if (row_nnz > max_row_nnz) max_row_nnz = row_nnz;
+        }
+        float avg_row_nnz = static_cast<float>(nnz) / static_cast<float>(rows);
+        return static_cast<float>(max_row_nnz) / avg_row_nnz;
+    }
 };

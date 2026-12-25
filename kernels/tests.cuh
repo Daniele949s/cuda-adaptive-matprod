@@ -13,24 +13,55 @@
 #include "dispatcher.cuh"
 
 template <typename LaunchFunc>
-inline void handle_Run(const char* name, float* d_MatC, Matrix<float>& h_MatC, Matrix<float>& h_Ref, bool verify, LaunchFunc launch) {
+inline double handle_Run(const char* name, float* d_MatC, Matrix<float>& h_MatC, Matrix<float>& h_Ref,
+                         bool verify, double flops, LaunchFunc launch, double baseline_ms = 0.0) {
     size_t bytesC = h_MatC.data.size() * sizeof(float);
+
+    // Warmup and single-run verification (safe for atomicAdd kernels)
     CHECK(cudaMemset(d_MatC, 0, bytesC));
     launch();
     CHECK(cudaDeviceSynchronize());
-    CHECK(cudaMemset(d_MatC, 0, bytesC));
-    double t_start = cpuSecond();
-    launch();
-    CHECK(cudaDeviceSynchronize());
-    double ms = correct_Time(t_start);
-    std::cout << std::left << std::setw(16) << name
-              << std::right << std::setw(9) << std::fixed << std::setprecision(4) << ms << " ms  ";
     if (verify) {
         CHECK(cudaMemcpy(h_MatC.data.data(), d_MatC, bytesC, cudaMemcpyDeviceToHost));
+    }
+
+    // Pure GPU timing averaged over N iterations
+    const int N = 30;
+    cudaEvent_t start, stop;
+    CHECK(cudaEventCreate(&start));
+    CHECK(cudaEventCreate(&stop));
+
+    CHECK(cudaEventRecord(start));
+    for (int i = 0; i < N; ++i) {
+        launch();
+    }
+    CHECK(cudaEventRecord(stop));
+    CHECK(cudaEventSynchronize(stop));
+
+    float total_ms = 0.0f;
+    CHECK(cudaEventElapsedTime(&total_ms, start, stop));
+    CHECK(cudaEventDestroy(start));
+    CHECK(cudaEventDestroy(stop));
+
+    double ms = static_cast<double>(total_ms) / N;
+    double gflops = (ms > 0.0) ? (flops / (ms * 1.0e6)) : 0.0;
+
+    std::cout << std::left << std::setw(16) << name
+              << std::right << std::setw(9) << std::fixed << std::setprecision(4) << ms << " ms"
+              << std::setw(9) << std::fixed << std::setprecision(2) << gflops << " GFLOP/s";
+
+    if (baseline_ms > 0.0 && ms > 0.0) {
+        double pct = (baseline_ms / ms) * 100.0;
+        std::cout << " (" << std::setw(6) << std::fixed << std::setprecision(1) << pct << "%)";
+    }
+    std::cout << "  ";
+
+    if (verify) {
         checkResult(h_Ref.data.data(), h_MatC.data.data(), static_cast<int>(h_MatC.data.size()));
     } else {
         std::cout << "\n";
     }
+    return ms;
 }
 
 // Dense Test (2D & 3D)
@@ -38,6 +69,7 @@ inline void run_Test(cublasHandle_t handle, Matrix<float>& h_MatA, Matrix<float>
     int r = static_cast<int>(h_MatA.rows) / batch_dim;
     int h = static_cast<int>(h_MatA.cols);
     int k = static_cast<int>(h_MatB.cols);
+    double flops = 2.0 * batch_dim * r * h * k;
 
     std::cout << "\n=== TEST A(" << r << "x" << h << ") * B(" << h << "x" << k << ") | batch=" << batch_dim << " ===\n";
 
@@ -71,12 +103,12 @@ inline void run_Test(cublasHandle_t handle, Matrix<float>& h_MatA, Matrix<float>
     std::cout << std::left << std::setw(16) << "CPU:" << std::right << std::setw(9)
               << std::fixed << std::setprecision(4) << correct_Time(t0) << " ms\n";
 
-    // GPU execution
-    handle_Run("Naive:",      MatC, h_MatC, h_Ref, true, [&]() { kernel_Launcher(kernel_Type::NAIVE,  16, MatA, MatB, MatC, r, h, k, batch_dim); });
-    handle_Run("Shared 16:",  MatC, h_MatC, h_Ref, true, [&]() { kernel_Launcher(kernel_Type::SHARED, 16, MatA, MatB, MatC, r, h, k, batch_dim); });
-    handle_Run("Shared 32:",  MatC, h_MatC, h_Ref, true, [&]() { kernel_Launcher(kernel_Type::SHARED, 32, MatA, MatB, MatC, r, h, k, batch_dim); });
-    handle_Run("cuBLAS:",     MatC, h_MatC, h_Ref, true, [&]() { cublas_Launcher(handle, MatA, MatB, MatC, r, h, k, batch_dim); });
-    handle_Run("Dispatcher:", MatC, h_MatC, h_Ref, true, [&]() { dispatcher(MatA, MatB, MatC, r, h, k, batch_dim); });
+    // GPU execution (cuBLAS first as FP32 baseline)
+    double cublas_ms = handle_Run("cuBLAS:", MatC, h_MatC, h_Ref, true, flops, [&]() { cublas_Launcher(handle, MatA, MatB, MatC, r, h, k, batch_dim); });
+    handle_Run("Naive:",      MatC, h_MatC, h_Ref, true, flops, [&]() { kernel_Launcher(kernel_Type::NAIVE,  16, MatA, MatB, MatC, r, h, k, batch_dim); }, cublas_ms);
+    handle_Run("Shared 16:",  MatC, h_MatC, h_Ref, true, flops, [&]() { kernel_Launcher(kernel_Type::SHARED, 16, MatA, MatB, MatC, r, h, k, batch_dim); }, cublas_ms);
+    handle_Run("Shared 32:",  MatC, h_MatC, h_Ref, true, flops, [&]() { kernel_Launcher(kernel_Type::SHARED, 32, MatA, MatB, MatC, r, h, k, batch_dim); }, cublas_ms);
+    handle_Run("Dispatcher:", MatC, h_MatC, h_Ref, true, flops, [&]() { dispatcher(MatA, MatB, MatC, r, h, k, batch_dim); }, cublas_ms);
 
     CHECK(cudaFree(MatA));
     CHECK(cudaFree(MatB));
@@ -90,18 +122,30 @@ inline void run_Sparse_Test(cublasHandle_t cublas_handle, cusparseHandle_t cuspa
     int h = static_cast<int>(h_MatA.cols);
     int k = static_cast<int>(h_MatB.cols);
 
+    // Overhead breakdown: Conversion (Dense -> CSR) & Analysis (sparsity + skew)
+    double t_conv = cpuSecond();
     SparseMatrixCSR<float> csr(h_MatA);
+    double conv_ms = correct_Time(t_conv);
+
+    double t_anal = cpuSecond();
+    float sp = SparseMatrixCSR<float>::getSparsity(h_MatA);
+    float skew_ratio = csr.getSkewRatio();
+    double anal_ms = correct_Time(t_anal);
+    (void)sp;
+
     int nnz = static_cast<int>(csr.nnz);
+    double flops = 2.0 * nnz * k;
 
     std::cout << "\n=== SPARSE TEST A(" << r << "x" << h << ") * B(" << h << "x" << k
-              << ") | sparsity=" << static_cast<int>(sparsity_label * 100) << "% | nnz=" << nnz << " ===\n";
+              << ") | sparsity=" << static_cast<int>(sparsity_label * 100) << "% | nnz=" << nnz
+              << " | skew=" << std::fixed << std::setprecision(2) << skew_ratio << " ===\n";
 
     Matrix<float> h_MatC(r, k);
 
     // CPU reference (sparse x dense)
     double t0 = cpuSecond();
     Matrix<float> h_Ref = csr.multiply_Dense(h_MatB);
-    std::cout << std::left << std::setw(16) << "CPU (CSR):" << std::right << std::setw(9)
+    std::cout << std::left << std::setw(28) << "CPU (CSR):" << std::right << std::setw(9)
               << std::fixed << std::setprecision(4) << correct_Time(t0) << " ms\n";
 
     // GPU allocations (Dense A/B/C + CSR)
@@ -115,11 +159,30 @@ inline void run_Sparse_Test(cublasHandle_t cublas_handle, cusparseHandle_t cuspa
     CHECK(cudaMalloc(&d_val,   csr.values.size()  * sizeof(float)));
     CHECK(cudaMalloc(&d_tiles, ((nnz + 127) / 128 + 1) * sizeof(int))); // fits both 128 and 256
 
-    CHECK(cudaMemcpy(MatA,  h_MatA.data.data(), h_MatA.data.size() * sizeof(float), cudaMemcpyHostToDevice));
-    CHECK(cudaMemcpy(MatB,  h_MatB.data.data(), h_MatB.data.size() * sizeof(float), cudaMemcpyHostToDevice));
+    CHECK(cudaMemcpy(MatA, h_MatA.data.data(), h_MatA.data.size() * sizeof(float), cudaMemcpyHostToDevice));
+    CHECK(cudaMemcpy(MatB, h_MatB.data.data(), h_MatB.data.size() * sizeof(float), cudaMemcpyHostToDevice));
+
+    // Overhead breakdown: H2D Copy (CSR)
+    cudaEvent_t h2d_start, h2d_stop;
+    CHECK(cudaEventCreate(&h2d_start));
+    CHECK(cudaEventCreate(&h2d_stop));
+    CHECK(cudaEventRecord(h2d_start));
     CHECK(cudaMemcpy(d_rp,  csr.row_ptr.data(), csr.row_ptr.size() * sizeof(int),   cudaMemcpyHostToDevice));
     CHECK(cudaMemcpy(d_ci,  csr.col_idx.data(), csr.col_idx.size() * sizeof(int),   cudaMemcpyHostToDevice));
     CHECK(cudaMemcpy(d_val, csr.values.data(),  csr.values.size()  * sizeof(float), cudaMemcpyHostToDevice));
+    CHECK(cudaEventRecord(h2d_stop));
+    CHECK(cudaEventSynchronize(h2d_stop));
+    float h2d_ms = 0.0f;
+    CHECK(cudaEventElapsedTime(&h2d_ms, h2d_start, h2d_stop));
+    CHECK(cudaEventDestroy(h2d_start));
+    CHECK(cudaEventDestroy(h2d_stop));
+
+    std::cout << std::left << std::setw(28) << "Analysis (sparsity + skew):" << std::right << std::setw(9)
+              << std::fixed << std::setprecision(4) << anal_ms << " ms\n";
+    std::cout << std::left << std::setw(28) << "Conversion (Dense -> CSR):" << std::right << std::setw(9)
+              << std::fixed << std::setprecision(4) << conv_ms << " ms\n";
+    std::cout << std::left << std::setw(28) << "H2D Copy (CSR):" << std::right << std::setw(9)
+              << std::fixed << std::setprecision(4) << h2d_ms << " ms\n";
 
     // cuSPARSE descriptors & workspace
     cusparseSpMatDescr_t matA_sp;
@@ -136,14 +199,14 @@ inline void run_Sparse_Test(cublasHandle_t cublas_handle, cusparseHandle_t cuspa
                                            &alpha, matA_sp, matB_dn, &beta, matC_dn, CUDA_R_32F, CUSPARSE_SPMM_ALG_DEFAULT, &bufferSize));
     if (bufferSize > 0) CHECK(cudaMalloc(&dBuffer, bufferSize));
 
-    // Benchmarks
-    handle_Run("Shared 32:",     MatC, h_MatC, h_Ref, true, [&]() { kernel_Launcher(kernel_Type::SHARED,        32,  MatA, MatB, MatC, r, h, k, 1); });
-    handle_Run("cuBLAS:",        MatC, h_MatC, h_Ref, true, [&]() { cublas_Launcher(cublas_handle, MatA, MatB, MatC, r, h, k, 1); });
-    handle_Run("Row-Splitting:", MatC, h_MatC, h_Ref, true, [&]() { kernel_Launcher(kernel_Type::ROW_SPLITTING, 0,   d_rp, d_ci, d_val, MatB, MatC, nullptr, r, k, nnz); });
-    handle_Run("Merge 128:",     MatC, h_MatC, h_Ref, true, [&]() { kernel_Launcher(kernel_Type::MERGE_BASED,   128, d_rp, d_ci, d_val, MatB, MatC, d_tiles, r, k, nnz); });
-    handle_Run("Merge 256:",     MatC, h_MatC, h_Ref, true, [&]() { kernel_Launcher(kernel_Type::MERGE_BASED,   256, d_rp, d_ci, d_val, MatB, MatC, d_tiles, r, k, nnz); });
-    handle_Run("cuSPARSE:",      MatC, h_MatC, h_Ref, true, [&]() { cusparse_Launcher(cusparse_handle, matA_sp, matB_dn, matC_dn, dBuffer); });
-    handle_Run("Dispatcher:",    MatC, h_MatC, h_Ref, true, [&]() { dispatcher(d_rp, d_ci, d_val, MatB, MatC, d_tiles, r, k, nnz); });
+    // Benchmarks (cuSPARSE first as sparse baseline)
+    double cusparse_ms = handle_Run("cuSPARSE:", MatC, h_MatC, h_Ref, true, flops, [&]() { cusparse_Launcher(cusparse_handle, matA_sp, matB_dn, matC_dn, dBuffer); });
+    handle_Run("Shared 32:",     MatC, h_MatC, h_Ref, true, flops, [&]() { kernel_Launcher(kernel_Type::SHARED,        32,  MatA, MatB, MatC, r, h, k, 1); }, cusparse_ms);
+    handle_Run("cuBLAS:",        MatC, h_MatC, h_Ref, true, flops, [&]() { cublas_Launcher(cublas_handle, MatA, MatB, MatC, r, h, k, 1); }, cusparse_ms);
+    handle_Run("Row-Splitting:", MatC, h_MatC, h_Ref, true, flops, [&]() { kernel_Launcher(kernel_Type::ROW_SPLITTING, 0,   d_rp, d_ci, d_val, MatB, MatC, nullptr, r, k, nnz); }, cusparse_ms);
+    handle_Run("Merge 128:",     MatC, h_MatC, h_Ref, true, flops, [&]() { kernel_Launcher(kernel_Type::MERGE_BASED,   128, d_rp, d_ci, d_val, MatB, MatC, d_tiles, r, k, nnz); }, cusparse_ms);
+    handle_Run("Merge 256:",     MatC, h_MatC, h_Ref, true, flops, [&]() { kernel_Launcher(kernel_Type::MERGE_BASED,   256, d_rp, d_ci, d_val, MatB, MatC, d_tiles, r, k, nnz); }, cusparse_ms);
+    handle_Run("Dispatcher:",    MatC, h_MatC, h_Ref, true, flops, [&]() { dispatcher(d_rp, d_ci, d_val, MatB, MatC, d_tiles, r, k, nnz, skew_ratio); }, cusparse_ms);
 
     // Cleanup
     if (dBuffer) CHECK(cudaFree(dBuffer));

@@ -50,8 +50,8 @@ template <int TILE_SIZE> //dynamic choice of the tile size
 __global__ void mul_MatrixShared_3D(const float *__restrict__ MatA, const float *__restrict__ MatB, float *__restrict__ MatC, int r, int h, int k, int batch_dim)
 {
     //Shared memory for tiles of A and B
-    __shared__ float shared_A[TILE_SIZE][TILE_SIZE];
-    __shared__ float shared_B[TILE_SIZE][TILE_SIZE];
+    __shared__ float shared_A[TILE_SIZE][TILE_SIZE + 1];
+    __shared__ float shared_B[TILE_SIZE][TILE_SIZE + 1];
 
     //Thread row and column 
     int tx = threadIdx.x;
@@ -103,8 +103,8 @@ template <int TILE_SIZE> //dynamic choice of the tile size
 __global__ void mul_MatrixShared_2D(const float *__restrict__ MatA, const float *__restrict__ MatB, float *__restrict__ MatC, int r, int h, int k)
 {
     //Shared memory for tiles of A and B
-    __shared__ float shared_A[TILE_SIZE][TILE_SIZE];
-    __shared__ float shared_B[TILE_SIZE][TILE_SIZE];
+    __shared__ float shared_A[TILE_SIZE][TILE_SIZE + 1];
+    __shared__ float shared_B[TILE_SIZE][TILE_SIZE + 1];
 
     //Thread row and column 
     int tx = threadIdx.x;

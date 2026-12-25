@@ -105,10 +105,10 @@ inline void dispatcher(const float* MatA, const float* MatB, float* MatC, int r,
 }
 
 inline void dispatcher(const int* row_ptr, const int* col_idx, const float* values,
-                       const float* MatB, float* MatC, int* tile_start_row, int r, int k, int nnz) {
-    if (static_cast<float>(nnz) / static_cast<float>(r) <= 32.0f) {
-        kernel_Launcher(kernel_Type::ROW_SPLITTING, 0, row_ptr, col_idx, values, MatB, MatC, nullptr, r, k, nnz);
-    } else {
+                       const float* MatB, float* MatC, int* tile_start_row, int r, int k, int nnz, float skew_ratio = 1.0f) {
+    if (skew_ratio > 3.0f) {
         kernel_Launcher(kernel_Type::MERGE_BASED, 256, row_ptr, col_idx, values, MatB, MatC, tile_start_row, r, k, nnz);
+    } else {
+        kernel_Launcher(kernel_Type::ROW_SPLITTING, 0, row_ptr, col_idx, values, MatB, MatC, nullptr, r, k, nnz);
     }
 }

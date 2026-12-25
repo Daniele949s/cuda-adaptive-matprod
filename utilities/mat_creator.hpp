@@ -35,3 +35,24 @@ inline Matrix<float> sparse_Matrix_Gen_Float(size_t r, size_t c, float sparsity)
     }
     return Matrix<float>(r, c, values);
 }
+
+//Skewed sparse matrix generator (power-law/imbalanced rows)
+inline Matrix<float> skewed_Sparse_Matrix_Gen_Float(size_t r, size_t c, float heavy_row_ratio, float heavy_density, float light_density) {
+    if (heavy_row_ratio < 0.0f || heavy_row_ratio > 1.0f ||
+        heavy_density < 0.0f || heavy_density > 1.0f ||
+        light_density < 0.0f || light_density > 1.0f) {
+        throw std::invalid_argument("Ratios and densities should be between 0.0 and 1.0.");
+    }
+
+    std::vector<float> values(r * c, 0.0f);
+    size_t heavy_rows = static_cast<size_t>(r * heavy_row_ratio);
+    for (size_t i = 0; i < r; ++i) {
+        float density = (i < heavy_rows) ? heavy_density : light_density;
+        for (size_t j = 0; j < c; ++j) {
+            if (randomFloat() < density) {
+                values[i * c + j] = randomFloat();
+            }
+        }
+    }
+    return Matrix<float>(r, c, values);
+}

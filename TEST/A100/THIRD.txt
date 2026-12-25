@@ -1,0 +1,177 @@
+GPU attiva: NVIDIA A100-SXM4-80GB
+
+=== TEST A(32x32) * B(32x32) | batch=1 ===
+CPU:               0.0162 ms
+Naive:             0.0155 ms  Arrays match.
+
+Shared 16:         0.0126 ms  Arrays match.
+
+Shared 32:         0.0126 ms  Arrays match.
+
+cuBLAS:            0.0381 ms  Arrays match.
+
+Dispatcher:        0.0124 ms  Arrays match.
+
+
+=== TEST A(128x128) * B(128x128) | batch=1 ===
+CPU:               0.4840 ms
+Naive:             0.0234 ms  Arrays match.
+
+Shared 16:         0.0172 ms  Arrays match.
+
+Shared 32:         0.0179 ms  Arrays match.
+
+cuBLAS:            0.0253 ms  Arrays match.
+
+Dispatcher:        0.0155 ms  Arrays match.
+
+
+=== TEST A(1024x1024) * B(1024x1024) | batch=1 ===
+CPU:             287.2462 ms
+Naive:             0.9134 ms  Arrays match.
+
+Shared 16:         0.5479 ms  Arrays match.
+
+Shared 32:         0.5031 ms  Arrays match.
+
+cuBLAS:            0.1769 ms  Arrays match.
+
+Dispatcher:        0.5000 ms  Arrays match.
+
+
+=== TEST A(300x450) * B(450x200) | batch=1 ===
+CPU:               6.1936 ms
+Naive:             0.0474 ms  Arrays match.
+
+Shared 16:         0.0370 ms  Arrays match.
+
+Shared 32:         0.0381 ms  Arrays match.
+
+cuBLAS:            0.0341 ms  Arrays match.
+
+Dispatcher:        0.0389 ms  Arrays match.
+
+
+=== TEST A(128x128) * B(128x128) | batch=8 ===
+CPU:               2.7297 ms
+Naive:             0.0319 ms  Arrays match.
+
+Shared 16:         0.0224 ms  Arrays match.
+
+Shared 32:         0.0250 ms  Arrays match.
+
+cuBLAS:            0.0525 ms  Arrays match.
+
+Dispatcher:        0.0246 ms  Arrays match.
+
+
+=== TEST A(1024x4096) * B(4096x1024) | batch=1 ===
+CPU:            1206.2528 ms
+Naive:             3.8123 ms  Arrays match.
+
+Shared 16:         2.2924 ms  Arrays match.
+
+Shared 32:         2.1307 ms  Arrays match.
+
+cuBLAS:            0.5968 ms  Arrays match.
+
+Dispatcher:        2.1353 ms  Arrays match.
+
+
+=== TEST A(256x256) * B(256x256) | batch=64 ===
+CPU:             201.1385 ms
+Naive:             1.0629 ms  Arrays match.
+
+Shared 16:         0.5882 ms  Arrays match.
+
+Shared 32:         0.5345 ms  Arrays match.
+
+cuBLAS:            0.2031 ms  Arrays match.
+
+Dispatcher:        0.5293 ms  Arrays match.
+
+
+=== SPARSE TEST A(1024x1024) * B(1024x1024) | sparsity=99% | nnz=10380 ===
+CPU (CSR):         5.0764 ms
+Shared 32:         0.5271 ms  Arrays match.
+
+cuBLAS:            0.1740 ms  Arrays match.
+
+Row-Splitting:     0.0386 ms  Arrays match.
+
+Merge 128:         0.0598 ms  Arrays match.
+
+Merge 256:         0.0956 ms  Arrays match.
+
+cuSPARSE:          0.0508 ms  Arrays match.
+
+Dispatcher:        0.0377 ms  Arrays match.
+
+
+=== SPARSE TEST A(1024x1024) * B(1024x1024) | sparsity=95% | nnz=52586 ===
+CPU (CSR):        17.1201 ms
+Shared 32:         0.5245 ms  Arrays match.
+
+cuBLAS:            0.1726 ms  Arrays match.
+
+Row-Splitting:     0.0975 ms  Arrays match.
+
+Merge 128:         0.1659 ms  Arrays match.
+
+Merge 256:         0.1702 ms  Arrays match.
+
+cuSPARSE:          0.0799 ms  Arrays match.
+
+Dispatcher:        0.1709 ms  Arrays match.
+
+
+=== SPARSE TEST A(512x1024) * B(1024x512) | sparsity=97% | nnz=15574 ===
+CPU (CSR):         2.3136 ms
+Shared 32:         0.1709 ms  Arrays match.
+
+cuBLAS:            0.0739 ms  Arrays match.
+
+Row-Splitting:     0.0324 ms  Arrays match.
+
+Merge 128:         0.0560 ms  Arrays match.
+
+Merge 256:         0.0896 ms  Arrays match.
+
+cuSPARSE:          0.0317 ms  Arrays match.
+
+Dispatcher:        0.0317 ms  Arrays match.
+
+
+=== SPARSE TEST A(1024x1024) * B(1024x1024) | sparsity=80% | nnz=209828 ===
+CPU (CSR):        59.4668 ms
+Shared 32:         0.5255 ms  Arrays match.
+
+cuBLAS:            0.1729 ms  Arrays match.
+
+Row-Splitting:     0.2856 ms  Arrays match.
+
+Merge 128:         0.4725 ms  Arrays match.
+
+Merge 256:         0.5476 ms  Arrays match.
+
+cuSPARSE:          0.2153 ms  Arrays match.
+
+Dispatcher:        0.5465 ms  Arrays match.
+
+
+=== SPARSE TEST A(2048x2048) * B(2048x2048) | sparsity=98% | nnz=83827 ===
+CPU (CSR):        70.2772 ms
+Shared 32:         3.9501 ms  Arrays match.
+
+cuBLAS:            1.2052 ms  Arrays match.
+
+Row-Splitting:     0.3846 ms  Arrays match.
+
+Merge 128:         0.6011 ms  Arrays match.
+
+Merge 256:         0.5963 ms  Arrays match.
+
+cuSPARSE:          0.2229 ms  Arrays match.
+
+Dispatcher:        0.5994 ms  Arrays match.
+
